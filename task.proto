@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package orchestrator;
+
+option go_package = "github.com/yourorg/task-orchestrator/proto";
+
+// Task status enumeration
+enum TaskStatus {
+  TASK_STATUS_UNSPECIFIED = 0;
+  TASK_STATUS_PENDING = 1;
+  TASK_STATUS_PROCESSING = 2;
+  TASK_STATUS_COMPLETED = 3;
+  TASK_STATUS_FAILED = 4;
+  TASK_STATUS_DEAD_LETTER = 5;
+}
+
+// Task message definition
+message Task {
+  string task_id = 1;
+  string task_type = 2;
+  map<string, string> payload = 3;  // Simplified for protobuf
+  int32 priority = 4;
+  int32 max_retries = 5;
+  int32 retry_count = 6;
+  TaskStatus status = 7;
+  double created_at = 8;
+  double updated_at = 9;
+}
+
+// Task submission request
+message SubmitTaskRequest {
+  Task task = 1;
+}
+
+// Task submission response
+message SubmitTaskResponse {
+  string task_id = 1;
+  bool success = 2;
+  string error_message = 3;
+}
+
+// Metrics request
+message GetMetricsRequest {}
+
+// Metrics response
+message GetMetricsResponse {
+  int64 submitted = 1;
+  int64 completed = 2;
+  int64 failed = 3;
+  int64 retried = 4;
+  int64 dead_letter = 5;
+  int64 queue_size = 6;
+  int64 dlq_size = 7;
+}
+
+// Queue status request
+message GetQueueStatusRequest {}
+
+// Queue status response
+message GetQueueStatusResponse {
+  int64 pending_tasks = 1;
+  int64 processing_tasks = 2;
+  int64 dead_letter_tasks = 3;
+}
+
+// Task orchestrator service
+service TaskOrchestratorService {
+  // Submit a task for processing
+  rpc SubmitTask(SubmitTaskRequest) returns (SubmitTaskResponse);
+  
+  // Get processing metrics
+  rpc GetMetrics(GetMetricsRequest) returns (GetMetricsResponse);
+  
+  // Get queue status
+  rpc GetQueueStatus(GetQueueStatusRequest) returns (GetQueueStatusResponse);
+}

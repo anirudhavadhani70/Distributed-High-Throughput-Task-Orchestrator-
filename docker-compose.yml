@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: task_orchestrator_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --maxmemory 2gb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    networks:
+      - orchestrator_network
+
+  orchestrator_python:
+    build:
+      context: .
+      dockerfile: Dockerfile.python
+    container_name: task_orchestrator_python
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - MAX_WORKERS=100
+      - USE_PROTOBUF=true
+      - LOG_LEVEL=INFO
+    networks:
+      - orchestrator_network
+    restart: unless-stopped
+
+  orchestrator_go:
+    build:
+      context: .
+      dockerfile: Dockerfile.go
+    container_name: task_orchestrator_go
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      - REDIS_ADDR=redis:6379
+      - MAX_WORKERS=100
+      - LOG_LEVEL=INFO
+    networks:
+      - orchestrator_network
+    restart: unless-stopped
+
+  # Redis monitoring
+  redis_commander:
+    image: rediscommander/redis-commander:latest
+    container_name: redis_commander
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+    ports:
+      - "8081:8081"
+    depends_on:
+      - redis
+    networks:
+      - orchestrator_network
+
+volumes:
+  redis_data:
+
+networks:
+  orchestrator_network:
+    driver: bridge
